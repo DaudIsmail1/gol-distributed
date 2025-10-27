@@ -1,0 +1,86 @@
+package main
+
+import (
+	"flag"
+	"log"
+	"math/rand"
+	"net"
+	"net/rpc"
+	"time"
+
+	"uk.ac.bris.cs/gameoflife/stubs"
+)
+
+type GolOperations struct{}
+
+func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err error) {
+	world := makeWorld(req.Params)
+	turn := 0
+	for turn < req.Params.Turns {
+		world = calculateNextState(req.Params, world)
+		turn++
+	}
+	res.World = world
+
+	return
+}
+
+func makeWorld(p stubs.Params) [][]byte {
+	world := make([][]byte, p.ImageHeight)
+	for i := range world {
+		world[i] = make([]byte, p.ImageWidth)
+	}
+	return world
+}
+
+func calculateNextState(p stubs.Params, world [][]byte) [][]byte {
+
+	newWorld := makeWorld(p)
+
+	for y := 0; y < p.ImageHeight; y++ {
+		for x := 0; x < p.ImageWidth; x++ {
+			liveNeighbor :=
+				world[(y+p.ImageHeight-1)%p.ImageHeight][(x+p.ImageWidth-1)%p.ImageWidth]/255 +
+					world[y][(x-1+p.ImageWidth)%p.ImageWidth]/255 +
+					world[(y+1+p.ImageHeight)%p.ImageHeight][(x-1+p.ImageWidth)%p.ImageWidth]/255 +
+					world[(y-1+p.ImageHeight)%p.ImageHeight][x]/255 +
+					world[(y+1+p.ImageHeight)%p.ImageHeight][x]/255 +
+					world[(y+1+p.ImageHeight)%p.ImageHeight][(x+1+p.ImageWidth)%p.ImageWidth]/255 +
+					world[y][(x+1+p.ImageWidth)%p.ImageWidth]/255 +
+					world[(y-1+p.ImageHeight)%p.ImageHeight][(x+1+p.ImageWidth)%p.ImageWidth]/255
+			if world[y][x] == 255 {
+				if liveNeighbor == 2 || liveNeighbor == 3 {
+					newWorld[y][x] = 255
+				} else {
+					newWorld[y][x] = 0
+				}
+			}
+			if world[y][x] == 0 {
+				if liveNeighbor == 3 {
+					newWorld[y][x] = 255
+				} else {
+					newWorld[y][x] = 0
+				}
+			}
+		}
+	}
+	return newWorld
+}
+
+func main() {
+	pAddr := flag.String("port", "8030", "Port to listen on")
+	flag.Parse()
+	rand.Seed(time.Now().UnixNano())
+	rpc.Register(&GolOperations{})
+	listener, err := net.Listen("tcp", ":"+*pAddr)
+	if err != nil {
+		log.Fatal("Error starting server:", err)
+	}
+	defer func(listener net.Listener) {
+		err := listener.Close()
+		if err != nil {
+			log.Fatal("Error closing listener:", err)
+		}
+	}(listener)
+	rpc.Accept(listener)
+}
