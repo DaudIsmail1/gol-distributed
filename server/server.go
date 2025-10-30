@@ -14,7 +14,7 @@ import (
 type GolOperations struct{}
 
 func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err error) {
-	world := makeWorld(req.Params)
+	world := req.World
 	turn := 0
 	for turn < req.Params.Turns {
 		world = calculateNextState(req.Params, world)

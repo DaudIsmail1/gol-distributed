@@ -2,7 +2,9 @@ package gol
 
 import (
 	"fmt"
+	"net/rpc"
 
+	"uk.ac.bris.cs/gameoflife/stubs"
 	"uk.ac.bris.cs/gameoflife/util"
 )
 
@@ -23,6 +25,16 @@ func makeWorld(p Params) [][]byte {
 	return world
 }
 
+func makeCall(client *rpc.Client, p stubs.Params, world [][]byte) [][]byte {
+	request := stubs.Request{
+		World:  world,
+		Params: p,
+	}
+	response := new(stubs.Response)
+	client.Call(stubs.ProcessGol, request, response)
+	return response.World
+}
+
 // distributor divides the work between workers and interacts with other goroutines.
 func distributor(p Params, c distributorChannels) {
 
@@ -41,10 +53,14 @@ func distributor(p Params, c distributorChannels) {
 	c.events <- StateChange{turn, Executing}
 
 	// TODO: Execute all turns of the Game of Life.
-	for turn < p.Turns {
-		world = calculateNextState(p, world)
-		turn++
-	}
+	client, _ := rpc.Dial("tcp", "127.0.0.1:8030")
+	defer client.Close()
+	world = makeCall(client, stubs.Params{
+		Turns:       p.Turns,
+		Threads:     p.Threads,
+		ImageWidth:  p.ImageWidth,
+		ImageHeight: p.ImageHeight,
+	}, world)
 
 	// TODO: Report the final state using FinalTurnCompleteEvent.
 	c.events <- FinalTurnComplete{p.Turns, calculateAliveCells(p, world)}
