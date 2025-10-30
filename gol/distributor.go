@@ -65,7 +65,7 @@ func distributor(p Params, c distributorChannels) {
 	// TODO: Report the final state using FinalTurnCompleteEvent.
 	c.events <- FinalTurnComplete{p.Turns, calculateAliveCells(p, world)}
 	c.ioCommand <- ioOutput
-	c.ioFilename <- fmt.Sprintf("%vx%v%v", p.ImageWidth, p.ImageHeight, p.Turns)
+	c.ioFilename <- fmt.Sprintf("%vx%vx%v", p.ImageWidth, p.ImageHeight, p.Turns)
 	for y := 0; y < p.ImageHeight; y++ {
 		for x := 0; x < p.ImageWidth; x++ {
 			c.ioOutput <- world[y][x]
@@ -92,38 +92,4 @@ func calculateAliveCells(p Params, world [][]byte) []util.Cell {
 		}
 	}
 	return aliveCells
-}
-
-func calculateNextState(p Params, world [][]byte) [][]byte {
-
-	newWorld := makeWorld(p)
-
-	for y := 0; y < p.ImageHeight; y++ {
-		for x := 0; x < p.ImageWidth; x++ {
-			liveNeighbor :=
-				world[(y+p.ImageHeight-1)%p.ImageHeight][(x+p.ImageWidth-1)%p.ImageWidth]/255 +
-					world[y][(x-1+p.ImageWidth)%p.ImageWidth]/255 +
-					world[(y+1+p.ImageHeight)%p.ImageHeight][(x-1+p.ImageWidth)%p.ImageWidth]/255 +
-					world[(y-1+p.ImageHeight)%p.ImageHeight][x]/255 +
-					world[(y+1+p.ImageHeight)%p.ImageHeight][x]/255 +
-					world[(y+1+p.ImageHeight)%p.ImageHeight][(x+1+p.ImageWidth)%p.ImageWidth]/255 +
-					world[y][(x+1+p.ImageWidth)%p.ImageWidth]/255 +
-					world[(y-1+p.ImageHeight)%p.ImageHeight][(x+1+p.ImageWidth)%p.ImageWidth]/255
-			if world[y][x] == 255 {
-				if liveNeighbor == 2 || liveNeighbor == 3 {
-					newWorld[y][x] = 255
-				} else {
-					newWorld[y][x] = 0
-				}
-			}
-			if world[y][x] == 0 {
-				if liveNeighbor == 3 {
-					newWorld[y][x] = 255
-				} else {
-					newWorld[y][x] = 0
-				}
-			}
-		}
-	}
-	return newWorld
 }
