@@ -9,10 +9,16 @@ import (
 	"time"
 
 	"uk.ac.bris.cs/gameoflife/stubs"
+	"uk.ac.bris.cs/gameoflife/util"
 )
 
 type GolOperations struct{}
 
+var world [][]byte
+
+func (s *GolOperations) AliveCells(req stubs.Request, res *stubs.Response) (err error) {
+	res.AliveCells = calculateAliveCells(stubs.Params, world)
+}
 func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err error) {
 	world := req.World
 	turn := 0
@@ -31,6 +37,18 @@ func makeWorld(p stubs.Params) [][]byte {
 		world[i] = make([]byte, p.ImageWidth)
 	}
 	return world
+}
+
+func calculateAliveCells(p stubs.Params, world [][]byte) []util.Cell {
+	aliveCells := make([]util.Cell, 0)
+	for y := 0; y < p.ImageHeight; y++ {
+		for x := 0; x < p.ImageWidth; x++ {
+			if world[y][x] == 255 {
+				aliveCells = append(aliveCells, util.Cell{X: x, Y: y})
+			}
+		}
+	}
+	return aliveCells
 }
 
 func calculateNextState(p stubs.Params, world [][]byte) [][]byte {

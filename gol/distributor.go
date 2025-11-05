@@ -25,16 +25,6 @@ func makeWorld(p Params) [][]byte {
 	return world
 }
 
-func makeCall(client *rpc.Client, p stubs.Params, world [][]byte) [][]byte {
-	request := stubs.Request{
-		World:  world,
-		Params: p,
-	}
-	response := new(stubs.Response)
-	client.Call(stubs.ProcessGol, request, response)
-	return response.World
-}
-
 // distributor divides the work between workers and interacts with other goroutines.
 func distributor(p Params, c distributorChannels) {
 
@@ -55,12 +45,19 @@ func distributor(p Params, c distributorChannels) {
 	// TODO: Execute all turns of the Game of Life.
 	client, _ := rpc.Dial("tcp", "127.0.0.1:8030")
 	defer client.Close()
-	world = makeCall(client, stubs.Params{
-		Turns:       p.Turns,
-		Threads:     p.Threads,
-		ImageWidth:  p.ImageWidth,
-		ImageHeight: p.ImageHeight,
-	}, world)
+	request := stubs.Request{
+		World: world,
+		Params: stubs.Params{
+			Turns:       p.Turns,
+			Threads:     p.Threads,
+			ImageHeight: p.ImageHeight,
+			ImageWidth:  p.ImageWidth,
+		},
+	}
+	response := new(stubs.Response)
+	processCall := client.Go(stubs.ProcessGol, request, &response, nil)
+	<-processCall.Done
+	world = response.World
 
 	// TODO: Report the final state using FinalTurnCompleteEvent.
 	c.events <- FinalTurnComplete{p.Turns, calculateAliveCells(p, world)}

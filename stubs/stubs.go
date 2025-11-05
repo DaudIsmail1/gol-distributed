@@ -1,6 +1,9 @@
 package stubs
 
+import "uk.ac.bris.cs/gameoflife/util"
+
 var ProcessGol = "GolOperations.ProcessGol"
+var AliveCells = "GolOperations.AliveCells"
 
 type Params struct {
 	Turns       int
@@ -9,7 +12,8 @@ type Params struct {
 	ImageHeight int
 }
 type Response struct {
-	World [][]byte
+	World      [][]byte
+	AliveCells []util.Cell
 }
 
 type Request struct {
