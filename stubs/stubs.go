@@ -4,6 +4,7 @@ import "uk.ac.bris.cs/gameoflife/util"
 
 var ProcessGol = "GolOperations.ProcessGol"
 var AliveCells = "GolOperations.AliveCells"
+var CurrentState = "GolOperations.CurrentState"
 
 type Params struct {
 	Turns       int
@@ -12,8 +13,10 @@ type Params struct {
 	ImageHeight int
 }
 type Response struct {
-	World      [][]byte
-	AliveCells []util.Cell
+	World          [][]byte
+	AliveCells     []util.Cell
+	CompletedTurns int
+	CurrentWorld   [][]byte
 }
 
 type Request struct {

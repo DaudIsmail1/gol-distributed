@@ -15,19 +15,27 @@ import (
 type GolOperations struct{}
 
 var world [][]byte
+var turn int
 
-func (s *GolOperations) AliveCells(req stubs.Request, res *stubs.Response) (err error) {
-	res.AliveCells = calculateAliveCells(stubs.Params, world)
+func (s *GolOperations) CurrentState(req stubs.Request, res *stubs.Response) (err error) {
+	res.CurrentWorld = world
+	res.CompletedTurns = turn
+	return
 }
+func (s *GolOperations) AliveCells(req stubs.Request, res *stubs.Response) (err error) {
+	res.AliveCells = calculateAliveCells(req.Params, req.World)
+	return
+}
+
 func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err error) {
-	world := req.World
-	turn := 0
+	world = req.World
+	turn = 0
 	for turn < req.Params.Turns {
 		world = calculateNextState(req.Params, world)
 		turn++
+		res.CompletedTurns = turn
 	}
 	res.World = world
-
 	return
 }
 

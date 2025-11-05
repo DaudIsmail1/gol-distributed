@@ -3,6 +3,7 @@ package gol
 import (
 	"fmt"
 	"net/rpc"
+	"time"
 
 	"uk.ac.bris.cs/gameoflife/stubs"
 	"uk.ac.bris.cs/gameoflife/util"
@@ -55,8 +56,20 @@ func distributor(p Params, c distributorChannels) {
 		},
 	}
 	response := new(stubs.Response)
+	loopMore := true
+	ticker := time.NewTicker(time.Second * 2)
 	processCall := client.Go(stubs.ProcessGol, request, &response, nil)
-	<-processCall.Done
+
+	for loopMore {
+		select {
+		case <-processCall.Done:
+			loopMore = false
+		case <-ticker.C:
+			client.Call(stubs.CurrentState, request, &response)
+			c.events <- AliveCellsCount{response.CompletedTurns, len(calculateAliveCells(p, response.CurrentWorld))}
+		}
+	}
+
 	world = response.World
 
 	// TODO: Report the final state using FinalTurnCompleteEvent.
