@@ -26,9 +26,18 @@ func makeWorld(p Params) [][]byte {
 	return world
 }
 
-// distributor divides the work between workers and interacts with other goroutines.
-func distributor(p Params, c distributorChannels) {
+func returnWorld(p Params, c distributorChannels, world [][]byte) {
+	for y := 0; y < p.ImageHeight; y++ {
+		for x := 0; x < p.ImageWidth; x++ {
+			c.ioOutput <- world[y][x]
+		}
+	}
+}
 
+// distributor divides the work between workers and interacts with other goroutines.
+func distributor(p Params, c distributorChannels, keyPresses <-chan rune) {
+
+	isPaused := false
 	c.ioCommand <- ioInput
 	c.ioFilename <- fmt.Sprintf("%dx%d", p.ImageWidth, p.ImageHeight)
 
@@ -60,16 +69,61 @@ func distributor(p Params, c distributorChannels) {
 	ticker := time.NewTicker(time.Second * 2)
 	processCall := client.Go(stubs.ProcessGol, request, &response1, nil)
 
-	response2 := new(stubs.Response)
+	tickerResponse := new(stubs.Response)
 	for loopMore {
 		select {
 		case <-processCall.Done:
 			loopMore = false
 		case <-ticker.C:
-			client.Call(stubs.CurrentState, request, &response2)
-			c.events <- AliveCellsCount{response2.CompletedTurns, len(calculateAliveCells(p, response2.CurrentWorld))}
+			client.Call(stubs.CurrentState, request, &tickerResponse)
+			c.events <- AliveCellsCount{tickerResponse.CompletedTurns, len(calculateAliveCells(p, tickerResponse.CurrentWorld))}
+		case key := <-keyPresses:
+			if key == 's' {
+				sResponse := new(stubs.Response)
+				client.Call(stubs.CurrentState, request, &sResponse)
+				c.ioCommand <- ioOutput
+				filename := fmt.Sprintf("%dx%dx%d", p.ImageWidth, p.ImageHeight, sResponse.CompletedTurns)
+				c.ioFilename <- filename
+				returnWorld(p, c, world)
+				c.ioCommand <- ioCheckIdle
+				<-c.ioIdle
+				c.events <- ImageOutputComplete{sResponse.CompletedTurns, filename}
+			}
+			if key == 'p' {
+				pResponse := new(stubs.Response)
+				client.Call(stubs.CurrentState, request, &pResponse)
+				if isPaused {
+					client.Call(stubs.UnpauseGame, request, &pResponse)
+					isPaused = false
+					c.events <- StateChange{pResponse.CompletedTurns, Executing}
+				} else {
+					client.Call(stubs.PauseGame, request, &pResponse)
+					isPaused = true
+					c.events <- StateChange{pResponse.CompletedTurns, Paused}
+				}
+			}
+			if key == 'q' {
+				qResponse := new(stubs.Response)
+				client.Call(stubs.CurrentState, request, &qResponse)
+				c.ioCommand <- ioCheckIdle
+				<-c.ioIdle
+				c.events <- StateChange{qResponse.CompletedTurns, Quitting}
+			}
+			if key == 'k' {
+				kResponse := new(stubs.Response)
+				client.Call(stubs.CurrentState, request, &kResponse)
+				c.ioCommand <- ioOutput
+				filename := fmt.Sprintf("%dx%dx%d", p.ImageWidth, p.ImageHeight, kResponse.CompletedTurns)
+				c.ioFilename <- filename
+				returnWorld(p, c, world)
+				c.ioCommand <- ioCheckIdle
+				<-c.ioIdle
+				c.events <- ImageOutputComplete{kResponse.CompletedTurns, filename}
+				//client.Call(stubs.ShouldQuit, request, &kResponse)
+			}
 		}
 	}
+
 	world = response1.World
 
 	// TODO: Report the final state using FinalTurnCompleteEvent.

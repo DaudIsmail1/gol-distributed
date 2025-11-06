@@ -5,6 +5,9 @@ import "uk.ac.bris.cs/gameoflife/util"
 var ProcessGol = "GolOperations.ProcessGol"
 var AliveCells = "GolOperations.AliveCells"
 var CurrentState = "GolOperations.CurrentState"
+var PauseGame = "GolOperations.PauseGame"
+var UnpauseGame = "GolOperations.UnpauseGame"
+var ShouldQuit = "GolOperations.ShouldQuit"
 
 type Params struct {
 	Turns       int

@@ -18,6 +18,8 @@ type GolOperations struct{}
 var world [][]byte
 var turn int
 var worldMutex sync.Mutex
+var isPaused bool
+var shouldQuit bool
 
 func (s *GolOperations) CurrentState(req stubs.Request, res *stubs.Response) (err error) {
 	res.CurrentWorld = world
@@ -29,15 +31,38 @@ func (s *GolOperations) AliveCells(req stubs.Request, res *stubs.Response) (err 
 	return
 }
 
+func (s *GolOperations) PauseGame(req stubs.Request, res *stubs.Response) (err error) {
+	isPaused = true
+	return
+}
+
+func (s *GolOperations) UnPauseGame(req stubs.Request, res *stubs.Response) (err error) {
+	isPaused = false
+	return
+}
+
+func (s *GolOperations) ShouldQuit(req stubs.Request, res *stubs.Response) (err error) {
+	shouldQuit = true
+	return
+}
+
 func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err error) {
 	world = req.World
 	turn = 0
 	for turn < req.Params.Turns {
 		worldMutex.Lock()
+		if shouldQuit {
+			worldMutex.Unlock()
+			break
+		}
+		if isPaused {
+			worldMutex.Unlock()
+			continue
+		}
 		world = calculateNextState(req.Params, world)
 		res.CurrentWorld = world
-		res.CompletedTurns = turn
 		turn++
+		res.CompletedTurns = turn
 		worldMutex.Unlock()
 	}
 	res.World = world
