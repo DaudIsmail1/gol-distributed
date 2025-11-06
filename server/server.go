@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"net"
 	"net/rpc"
+	"sync"
 	"time"
 
 	"uk.ac.bris.cs/gameoflife/stubs"
@@ -16,6 +17,7 @@ type GolOperations struct{}
 
 var world [][]byte
 var turn int
+var worldMutex sync.Mutex
 
 func (s *GolOperations) CurrentState(req stubs.Request, res *stubs.Response) (err error) {
 	res.CurrentWorld = world
@@ -31,9 +33,12 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 	world = req.World
 	turn = 0
 	for turn < req.Params.Turns {
+		worldMutex.Lock()
 		world = calculateNextState(req.Params, world)
-		turn++
+		res.CurrentWorld = world
 		res.CompletedTurns = turn
+		turn++
+		worldMutex.Unlock()
 	}
 	res.World = world
 	return

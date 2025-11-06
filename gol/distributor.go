@@ -55,22 +55,22 @@ func distributor(p Params, c distributorChannels) {
 			ImageWidth:  p.ImageWidth,
 		},
 	}
-	response := new(stubs.Response)
+	response1 := new(stubs.Response)
 	loopMore := true
 	ticker := time.NewTicker(time.Second * 2)
-	processCall := client.Go(stubs.ProcessGol, request, &response, nil)
+	processCall := client.Go(stubs.ProcessGol, request, &response1, nil)
 
+	response2 := new(stubs.Response)
 	for loopMore {
 		select {
 		case <-processCall.Done:
 			loopMore = false
 		case <-ticker.C:
-			client.Call(stubs.CurrentState, request, &response)
-			c.events <- AliveCellsCount{response.CompletedTurns, len(calculateAliveCells(p, response.CurrentWorld))}
+			client.Call(stubs.CurrentState, request, &response2)
+			c.events <- AliveCellsCount{response2.CompletedTurns, len(calculateAliveCells(p, response2.CurrentWorld))}
 		}
 	}
-
-	world = response.World
+	world = response1.World
 
 	// TODO: Report the final state using FinalTurnCompleteEvent.
 	c.events <- FinalTurnComplete{p.Turns, calculateAliveCells(p, world)}
