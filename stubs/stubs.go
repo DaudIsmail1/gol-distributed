@@ -8,6 +8,7 @@ var CurrentState = "GolOperations.CurrentState"
 var PauseGame = "GolOperations.PauseGame"
 var UnpauseGame = "GolOperations.UnpauseGame"
 var ShouldQuit = "GolOperations.ShouldQuit"
+var WorkerProcess = "Worker.WorkerProcess"
 
 type Params struct {
 	Turns       int
@@ -25,4 +26,6 @@ type Response struct {
 type Request struct {
 	World  [][]byte
 	Params Params
+	StartY int
+	EndY   int
 }

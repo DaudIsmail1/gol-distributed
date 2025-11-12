@@ -49,8 +49,7 @@ func distributor(p Params, c distributorChannels, keyPresses <-chan rune) {
 		}
 	}
 
-	turn := 0
-	c.events <- StateChange{turn, Executing}
+	c.events <- StateChange{0, Executing}
 
 	// TODO: Execute all turns of the Game of Life.
 	client, _ := rpc.Dial("tcp", "127.0.0.1:8030")
@@ -63,6 +62,8 @@ func distributor(p Params, c distributorChannels, keyPresses <-chan rune) {
 			ImageHeight: p.ImageHeight,
 			ImageWidth:  p.ImageWidth,
 		},
+		StartY: 0,
+		EndY:   p.ImageHeight,
 	}
 	response1 := new(stubs.Response)
 	loopMore := true
@@ -84,27 +85,33 @@ func distributor(p Params, c distributorChannels, keyPresses <-chan rune) {
 				c.ioCommand <- ioOutput
 				filename := fmt.Sprintf("%dx%dx%d", p.ImageWidth, p.ImageHeight, sResponse.CompletedTurns)
 				c.ioFilename <- filename
-				returnWorld(p, c, world)
+				returnWorld(p, c, sResponse.CurrentWorld)
 				c.ioCommand <- ioCheckIdle
 				<-c.ioIdle
 				c.events <- ImageOutputComplete{sResponse.CompletedTurns, filename}
 			}
 			if key == 'p' {
-				pResponse := new(stubs.Response)
-				client.Call(stubs.CurrentState, request, &pResponse)
 				if isPaused {
+					pResponse := new(stubs.Response)
+					client.Call(stubs.CurrentState, request, &pResponse)
 					client.Call(stubs.UnpauseGame, request, &pResponse)
 					isPaused = false
 					c.events <- StateChange{pResponse.CompletedTurns, Executing}
 				} else {
-					client.Call(stubs.PauseGame, request, &pResponse)
+					upResponse := new(stubs.Response)
+					client.Call(stubs.CurrentState, request, &upResponse)
+					client.Call(stubs.PauseGame, request, &upResponse)
 					isPaused = true
-					c.events <- StateChange{pResponse.CompletedTurns, Paused}
+					c.events <- StateChange{upResponse.CompletedTurns, Paused}
 				}
 			}
 			if key == 'q' {
 				qResponse := new(stubs.Response)
 				client.Call(stubs.CurrentState, request, &qResponse)
+				c.ioCommand <- ioOutput
+				filename := fmt.Sprintf("%dx%dx%d", p.ImageWidth, p.ImageHeight, qResponse.CompletedTurns)
+				c.ioFilename <- filename
+				returnWorld(p, c, qResponse.CurrentWorld)
 				c.ioCommand <- ioCheckIdle
 				<-c.ioIdle
 				c.events <- StateChange{qResponse.CompletedTurns, Quitting}
@@ -119,7 +126,7 @@ func distributor(p Params, c distributorChannels, keyPresses <-chan rune) {
 				c.ioCommand <- ioCheckIdle
 				<-c.ioIdle
 				c.events <- ImageOutputComplete{kResponse.CompletedTurns, filename}
-				//client.Call(stubs.ShouldQuit, request, &kResponse)
+				client.Call(stubs.ShouldQuit, request, &kResponse)
 			}
 		}
 	}
@@ -140,7 +147,7 @@ func distributor(p Params, c distributorChannels, keyPresses <-chan rune) {
 	c.ioCommand <- ioCheckIdle
 	<-c.ioIdle
 
-	c.events <- StateChange{turn, Quitting}
+	c.events <- StateChange{response1.CompletedTurns, Quitting}
 
 	// Close the channel to stop the SDL goroutine gracefully. Removing may cause deadlock.
 	close(c.events)
