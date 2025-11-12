@@ -2,10 +2,12 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
 	"math/rand"
 	"net"
 	"net/rpc"
+	"strconv"
 	"sync"
 	"time"
 
@@ -51,21 +53,47 @@ func (s *GolOperations) ShouldQuit(req stubs.Request, res *stubs.Response) (err 
 func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err error) {
 	world = req.World
 	turn = 0
-	//threads := 4
+	threads := 4
 
-	//var clients [4]*rpc.Client]
-	// var responses [4]*stubs.Response
+	var clients [4]*rpc.Client
+	var responses [4]*stubs.Response
 
 	for turn < req.Params.Turns {
 		if isPaused {
 			continue
 		}
+		out := make([]chan *rpc.Call, 4)
+		for i := 0; i < threads; i++ {
+			out[i] = make(chan *rpc.Call, 4)
+			responses[i] = new(stubs.Response)
+		}
+		for n := range clients {
+			request := stubs.Request{
+				World: world,
+				Params: stubs.Params{
+					Turns:       req.Params.Turns,
+					Threads:     threads,
+					ImageWidth:  req.Params.ImageWidth,
+					ImageHeight: req.Params.ImageHeight,
+				},
+				StartY: n * (req.Params.ImageHeight / threads),
+				EndY:   (n + 1) * (req.Params.ImageHeight / threads),
+			}
+			clients[n], err = rpc.Dial("tcp", "127.0.0.1:803"+strconv.Itoa(n+1))
+			if err != nil {
+				fmt.Println("Error dialing:", err)
+			}
+			clients[n].Go(stubs.Worker, request, &responses[n], out[n])
+		}
+		newWorld := make([][]byte, 0, req.Params.ImageHeight)
+		for i := 0; i < threads; i++ {
+			<-out[i]
+			part := responses[i].World
+			newWorld = append(newWorld, part...)
+		}
+
 		worldMutex.Lock()
-		//out[i] := make(chan *rpc.Call, 4)
-		//for i:=0; i < threads; i++ {
-		//	out
-		//}
-		world = calculateNextState(req.Params, world)
+		world = newWorld
 		res.CurrentWorld = world
 		turn++
 		res.CompletedTurns = turn

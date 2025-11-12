@@ -1,11 +1,22 @@
 package main
 
-import "uk.ac.bris.cs/gameoflife/stubs"
+import (
+	"flag"
+	"fmt"
+	"log"
+	"math/rand"
+	"net"
+	"net/rpc"
+	"time"
 
-type Worker struct{}
+	"uk.ac.bris.cs/gameoflife/stubs"
+)
 
-func (s *Worker) WorkerProcess(req stubs.Request, res *stubs.Response) (err error) {
+type WorkerProcessGol struct{}
 
+func (s *WorkerProcessGol) Worker(req stubs.Request, res *stubs.Response) (err error) {
+	newWorld := calculateNextState(req.Params, req.World, req.StartY, req.EndY)
+	res.World = newWorld
 	return
 }
 
@@ -51,4 +62,23 @@ func calculateNextState(p stubs.Params, world [][]byte, startY, endY int) [][]by
 		newWorld[y-startY] = newRow
 	}
 	return newWorld
+}
+
+func main() {
+	pAddr := flag.String("port", "8031", "Port to listen on")
+	flag.Parse()
+	rand.Seed(time.Now().UnixNano())
+	rpc.Register(&WorkerProcessGol{})
+	listener, err := net.Listen("tcp", ":"+*pAddr)
+	if err != nil {
+		log.Fatal("Error starting server:", err)
+	}
+	defer func(listener net.Listener) {
+		err := listener.Close()
+		if err != nil {
+			log.Fatal("Error closing listener:", err)
+		}
+	}(listener)
+	fmt.Println("Listening on port", *pAddr)
+	rpc.Accept(listener)
 }

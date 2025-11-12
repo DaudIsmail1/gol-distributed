@@ -8,7 +8,7 @@ var CurrentState = "GolOperations.CurrentState"
 var PauseGame = "GolOperations.PauseGame"
 var UnpauseGame = "GolOperations.UnpauseGame"
 var ShouldQuit = "GolOperations.ShouldQuit"
-var WorkerProcess = "Worker.WorkerProcess"
+var Worker = "WorkerProcessGol.Worker"
 
 type Params struct {
 	Turns       int
