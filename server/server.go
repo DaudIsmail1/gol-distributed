@@ -62,9 +62,9 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 		if isPaused {
 			continue
 		}
-		out := make([]chan *rpc.Call, 4)
+		done := make([]chan *rpc.Call, 4)
 		for i := 0; i < threads; i++ {
-			out[i] = make(chan *rpc.Call, 4)
+			done[i] = make(chan *rpc.Call, 4)
 			responses[i] = new(stubs.Response)
 		}
 		for n := range clients {
@@ -83,11 +83,11 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 			if err != nil {
 				fmt.Println("Error dialing:", err)
 			}
-			clients[n].Go(stubs.Worker, request, &responses[n], out[n])
+			clients[n].Go(stubs.Worker, request, &responses[n], done[n])
 		}
 		newWorld := make([][]byte, 0, req.Params.ImageHeight)
 		for i := 0; i < threads; i++ {
-			<-out[i]
+			<-done[i]
 			part := responses[i].World
 			newWorld = append(newWorld, part...)
 		}
@@ -121,40 +121,6 @@ func calculateAliveCells(p stubs.Params, world [][]byte) []util.Cell {
 		}
 	}
 	return aliveCells
-}
-
-func calculateNextState(p stubs.Params, world [][]byte) [][]byte {
-
-	newWorld := makeWorld(p)
-
-	for y := 0; y < p.ImageHeight; y++ {
-		for x := 0; x < p.ImageWidth; x++ {
-			liveNeighbor :=
-				world[(y+p.ImageHeight-1)%p.ImageHeight][(x+p.ImageWidth-1)%p.ImageWidth]/255 +
-					world[y][(x-1+p.ImageWidth)%p.ImageWidth]/255 +
-					world[(y+1+p.ImageHeight)%p.ImageHeight][(x-1+p.ImageWidth)%p.ImageWidth]/255 +
-					world[(y-1+p.ImageHeight)%p.ImageHeight][x]/255 +
-					world[(y+1+p.ImageHeight)%p.ImageHeight][x]/255 +
-					world[(y+1+p.ImageHeight)%p.ImageHeight][(x+1+p.ImageWidth)%p.ImageWidth]/255 +
-					world[y][(x+1+p.ImageWidth)%p.ImageWidth]/255 +
-					world[(y-1+p.ImageHeight)%p.ImageHeight][(x+1+p.ImageWidth)%p.ImageWidth]/255
-			if world[y][x] == 255 {
-				if liveNeighbor == 2 || liveNeighbor == 3 {
-					newWorld[y][x] = 255
-				} else {
-					newWorld[y][x] = 0
-				}
-			}
-			if world[y][x] == 0 {
-				if liveNeighbor == 3 {
-					newWorld[y][x] = 255
-				} else {
-					newWorld[y][x] = 0
-				}
-			}
-		}
-	}
-	return newWorld
 }
 
 func main() {
