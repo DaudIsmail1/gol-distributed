@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"net"
 	"net/rpc"
+	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -27,11 +28,8 @@ func (s *GolOperations) CurrentState(req stubs.Request, res *stubs.Response) (er
 	worldMutex.Lock()
 	res.CurrentWorld = world
 	res.CompletedTurns = turn
-	worldMutex.Unlock()
-	return
-}
-func (s *GolOperations) AliveCells(req stubs.Request, res *stubs.Response) (err error) {
 	res.AliveCells = calculateAliveCells(req.Params, world)
+	worldMutex.Unlock()
 	return
 }
 
@@ -66,6 +64,9 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 	}
 
 	for turn < req.Params.Turns {
+		if shouldQuit {
+			os.Exit(0)
+		}
 		if isPaused {
 			continue
 		}

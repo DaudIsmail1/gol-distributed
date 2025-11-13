@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"uk.ac.bris.cs/gameoflife/stubs"
-	"uk.ac.bris.cs/gameoflife/util"
 )
 
 type distributorChannels struct {
@@ -77,7 +76,7 @@ func distributor(p Params, c distributorChannels, keyPresses <-chan rune) {
 			loopMore = false
 		case <-ticker.C:
 			client.Call(stubs.CurrentState, request, &tickerResponse)
-			c.events <- AliveCellsCount{tickerResponse.CompletedTurns, len(calculateAliveCells(p, tickerResponse.CurrentWorld))}
+			c.events <- AliveCellsCount{tickerResponse.CompletedTurns, len(tickerResponse.AliveCells)}
 		case key := <-keyPresses:
 			if key == 's' {
 				sResponse := new(stubs.Response)
@@ -134,7 +133,8 @@ func distributor(p Params, c distributorChannels, keyPresses <-chan rune) {
 	world = response1.World
 
 	// TODO: Report the final state using FinalTurnCompleteEvent.
-	c.events <- FinalTurnComplete{p.Turns, calculateAliveCells(p, world)}
+	client.Call(stubs.CurrentState, request, &response1)
+	c.events <- FinalTurnComplete{p.Turns, response1.AliveCells}
 	c.ioCommand <- ioOutput
 	c.ioFilename <- fmt.Sprintf("%vx%vx%v", p.ImageWidth, p.ImageHeight, p.Turns)
 	for y := 0; y < p.ImageHeight; y++ {
@@ -151,16 +151,4 @@ func distributor(p Params, c distributorChannels, keyPresses <-chan rune) {
 
 	// Close the channel to stop the SDL goroutine gracefully. Removing may cause deadlock.
 	close(c.events)
-}
-
-func calculateAliveCells(p Params, world [][]byte) []util.Cell {
-	aliveCells := make([]util.Cell, 0)
-	for y := 0; y < p.ImageHeight; y++ {
-		for x := 0; x < p.ImageWidth; x++ {
-			if world[y][x] == 255 {
-				aliveCells = append(aliveCells, util.Cell{X: x, Y: y})
-			}
-		}
-	}
-	return aliveCells
 }
