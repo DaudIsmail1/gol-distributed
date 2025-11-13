@@ -1,4 +1,4 @@
-package main
+package benchmark
 
 import (
 	"fmt"
@@ -23,7 +23,10 @@ func BenchmarkGol(b *testing.B) {
 		b.Run(name, func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				events := make(chan gol.Event)
-				go gol.Run(p, events, nil)
+				go func() {
+					gol.Run(p, events, nil)
+				}()
+				//go gol.Run(p, events, nil)
 				for range events {
 
 				}

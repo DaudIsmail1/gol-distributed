@@ -69,6 +69,7 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 		if isPaused {
 			continue
 		}
+
 		done := make([]chan *rpc.Call, threads)
 		for i := 0; i < threads; i++ {
 			done[i] = make(chan *rpc.Call, threads)
@@ -85,6 +86,9 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 				},
 				StartY: n * (req.Params.ImageHeight / threads),
 				EndY:   (n + 1) * (req.Params.ImageHeight / threads),
+			}
+			if clients[n] != nil {
+				clients[n].Go(stubs.Worker, request, &responses[n], done[n])
 			}
 			clients[n].Go(stubs.Worker, request, &responses[n], done[n])
 		}
