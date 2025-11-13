@@ -71,7 +71,7 @@ func main() {
 	rpc.Register(&WorkerProcessGol{})
 	listener, err := net.Listen("tcp", ":"+*pAddr)
 	if err != nil {
-		log.Fatal("Error starting server:", err)
+		log.Fatal("Error starting broker:", err)
 	}
 	defer func(listener net.Listener) {
 		err := listener.Close()

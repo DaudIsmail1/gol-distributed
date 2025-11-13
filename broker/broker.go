@@ -7,7 +7,6 @@ import (
 	"math/rand"
 	"net"
 	"net/rpc"
-	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -51,10 +50,10 @@ func (s *GolOperations) ShouldQuit(req stubs.Request, res *stubs.Response) (err 
 func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err error) {
 	world = req.World
 	turn = 0
-	threads := 4
+	threads := req.Params.Threads
 
-	var clients [4]*rpc.Client
-	var responses [4]*stubs.Response
+	clients := make([]*rpc.Client, threads)
+	responses := make([]*stubs.Response, threads)
 
 	for n := range clients {
 		clients[n], err = rpc.Dial("tcp", "127.0.0.1:803"+strconv.Itoa(n+1))
@@ -64,15 +63,15 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 	}
 
 	for turn < req.Params.Turns {
-		if shouldQuit {
-			os.Exit(0)
-		}
+		//if shouldQuit {
+		//	os.Exit(0)
+		//}
 		if isPaused {
 			continue
 		}
-		done := make([]chan *rpc.Call, 4)
+		done := make([]chan *rpc.Call, threads)
 		for i := 0; i < threads; i++ {
-			done[i] = make(chan *rpc.Call, 4)
+			done[i] = make(chan *rpc.Call, threads)
 			responses[i] = new(stubs.Response)
 		}
 		for n := range clients {
@@ -107,14 +106,6 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 	return
 }
 
-func makeWorld(p stubs.Params) [][]byte {
-	world := make([][]byte, p.ImageHeight)
-	for i := range world {
-		world[i] = make([]byte, p.ImageWidth)
-	}
-	return world
-}
-
 func calculateAliveCells(p stubs.Params, world [][]byte) []util.Cell {
 	aliveCells := make([]util.Cell, 0)
 	for y := 0; y < p.ImageHeight; y++ {
@@ -134,7 +125,7 @@ func main() {
 	rpc.Register(&GolOperations{})
 	listener, err := net.Listen("tcp", ":"+*pAddr)
 	if err != nil {
-		log.Fatal("Error starting server:", err)
+		log.Fatal("Error starting broker:", err)
 	}
 	defer func(listener net.Listener) {
 		err := listener.Close()
