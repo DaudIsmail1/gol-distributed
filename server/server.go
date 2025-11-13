@@ -58,6 +58,13 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 	var clients [4]*rpc.Client
 	var responses [4]*stubs.Response
 
+	for n := range clients {
+		clients[n], err = rpc.Dial("tcp", "127.0.0.1:803"+strconv.Itoa(n+1))
+		if err != nil {
+			fmt.Println("Error dialing:", err)
+		}
+	}
+
 	for turn < req.Params.Turns {
 		if isPaused {
 			continue
@@ -78,10 +85,6 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 				},
 				StartY: n * (req.Params.ImageHeight / threads),
 				EndY:   (n + 1) * (req.Params.ImageHeight / threads),
-			}
-			clients[n], err = rpc.Dial("tcp", "127.0.0.1:803"+strconv.Itoa(n+1))
-			if err != nil {
-				fmt.Println("Error dialing:", err)
 			}
 			clients[n].Go(stubs.Worker, request, &responses[n], done[n])
 		}
