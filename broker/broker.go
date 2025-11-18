@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"net"
 	"net/rpc"
+	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -50,7 +51,7 @@ func (s *GolOperations) ShouldQuit(req stubs.Request, res *stubs.Response) (err 
 func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err error) {
 	world = req.World
 	turn = 0
-	threads := req.Params.Threads
+	threads := 4
 
 	clients := make([]*rpc.Client, threads)
 	responses := make([]*stubs.Response, threads)
@@ -63,9 +64,9 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 	}
 
 	for turn < req.Params.Turns {
-		//if shouldQuit {
-		//	os.Exit(0)
-		//}
+		if shouldQuit {
+			os.Exit(0)
+		}
 		if isPaused {
 			continue
 		}
@@ -86,9 +87,6 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 				},
 				StartY: n * (req.Params.ImageHeight / threads),
 				EndY:   (n + 1) * (req.Params.ImageHeight / threads),
-			}
-			if clients[n] != nil {
-				clients[n].Go(stubs.Worker, request, &responses[n], done[n])
 			}
 			clients[n].Go(stubs.Worker, request, &responses[n], done[n])
 		}
