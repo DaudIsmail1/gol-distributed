@@ -7,7 +7,6 @@ import (
 	"math/rand"
 	"net"
 	"net/rpc"
-	"strconv"
 	"sync"
 	"time"
 
@@ -54,18 +53,20 @@ func (s *GolOperations) ProcessGol(req stubs.Request, res *stubs.Response) (err 
 
 	clients := make([]*rpc.Client, threads)
 	responses := make([]*stubs.Response, threads)
+	awsNodes := []string{
+		"54.221.95.10:8031",
+	}
 
 	for n := range clients {
-		clients[n], err = rpc.Dial("tcp", "127.0.0.1:803"+strconv.Itoa(n+1))
+		clients[n], err = rpc.Dial("tcp", awsNodes[n])
 		if err != nil {
 			fmt.Println("Error dialing:", err)
+		} else {
+			fmt.Println("Connected to node", n)
 		}
 	}
 
 	for turn < req.Params.Turns {
-		//if shouldQuit {
-		//	os.Exit(0)
-		//}
 		if isPaused {
 			continue
 		}
@@ -131,11 +132,21 @@ func main() {
 	if err != nil {
 		log.Fatal("Error starting broker:", err)
 	}
-	defer func(listener net.Listener) {
-		err := listener.Close()
-		if err != nil {
-			log.Fatal("Error closing listener:", err)
+
+	go func() {
+		for {
+			if shouldQuit {
+				log.Println("Shutting down system")
+				listener.Close()
+				return
+			}
 		}
-	}(listener)
+	}()
+	//defer func(listener net.Listener) {
+	//	err := listener.Close()
+	//	if err != nil {
+	//		log.Fatal("Error closing listener:", err)
+	//	}
+	//}(listener)
 	rpc.Accept(listener)
 }
